@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EGO — Creative Lab / 001</title>
+<style>
+:root{--black:#171717;--ivory:#f5f3ef;--coral:#f75a56}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--black);color:var(--ivory);font-family:"Neue Haas Grotesk Text Pro",Helvetica,Arial,sans-serif}
+.lab{min-height:100svh;display:flex;flex-direction:column;gap:12px;padding:clamp(18px,2.4vw,36px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:48px}
+.brand{font-weight:800;font-size:clamp(28px,3.2vw,48px);letter-spacing:.07em;color:var(--coral)}
+.label{font-size:clamp(10px,1.5vw,21px);letter-spacing:.17em;text-align:right}
+.stage{position:relative;flex:1;min-height:300px;height:clamp(300px,65vh,700px);overflow:hidden;touch-action:pan-y;outline:none}
+canvas{display:block;width:100%;height:100%;position:absolute;inset:0}
+.stage:focus-visible,button:focus-visible{outline:2px solid var(--ivory);outline-offset:3px}
+.controls{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+button{padding:clamp(10px,1.6vw,18px) clamp(14px,1.8vw,26px);border:1.5px solid #686868;background:transparent;color:var(--ivory);font:inherit;font-size:clamp(13px,1.6vw,22px);cursor:pointer;border-radius:100px}
+button[aria-pressed=true]{background:var(--coral);border-color:var(--coral);color:var(--black)}
+button:hover{border-color:var(--coral)}
+#pause{padding:9px 14px;font-size:13px}
+footer{color:#aaa;text-align:center;font-size:clamp(13px,1.5vw,20px);line-height:1.4;min-height:2em}
+@media(max-width:540px){.lab{padding:16px;gap:12px}.stage{height:54vh;min-height:230px}.controls{gap:6px}button{padding:10px 12px}.label{letter-spacing:.12em}}
+</style>
+</head>
+<body>
+<main class="lab">
+<header><div class="brand">EGO</div><div class="label">CREATIVE LAB / 001</div></header>
+<div class="stage" id="stage" tabindex="0" aria-label="Lienzo interactivo: mueve el cursor, toca la pantalla o usa las teclas de dirección."><canvas id="art" aria-hidden="true"></canvas></div>
+<nav class="controls" aria-label="Experimentos">
+<button data-mode="0" aria-pressed="false">01 · Typography</button>
+<button data-mode="1" aria-pressed="false">02 · Generative</button>
+<button data-mode="2" aria-pressed="true">03 · Interactive</button>
+<button id="pause" aria-pressed="false">Pausar</button>
+</nav>
+<footer id="description" aria-live="polite">Interactive design — mueve el cursor sobre la composición.</footer>
+</main>
+<script>
+'use strict';
+const C={black:'#171717',ivory:'#f5f3ef',coral:'#f75a56'};
+const canvas=document.querySelector('#art'),stage=document.querySelector('#stage'),ctx=canvas.getContext('2d');
+const buttons=[...document.querySelectorAll('[data-mode]')],pause=document.querySelector('#pause'),description=document.querySelector('#description');
+const desc=['Motion typography — Think. Design. Transform.','Generative design — geometría en movimiento.','Interactive design — mueve el cursor sobre la composición.'];
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+let mode=2,paused=reduced.matches,time=0,last=0,w=0,h=0,dpr=1,px=.82,py=.36,x=.82,y=.36,frame=0;
+function size(){
+ const rect=stage.getBoundingClientRect();w=rect.width;h=rect.height;dpr=Math.min(window.devicePixelRatio||1,2);
+ canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+ ctx.setTransform(dpr,0,0,dpr,0,0);draw();
+}
+function text(str,cx,cy,font,color,alpha=1){ctx.font='800 '+font+'px Helvetica, Arial, sans-serif';ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.globalAlpha=alpha;ctx.fillText(str,cx,cy);ctx.globalAlpha=1}
+function draw(){
+ if(!w||!h)return;
+ ctx.clearRect(0,0,w,h);
+ if(mode===0){
+  const words=['Think.','Design.','Transform.'],s=Math.min(w*.16,h*.26,144);
+  words.forEach((word,i)=>{const t=(Math.sin(time*1.8-i*1.1)+1)/2;const accent=Math.floor(time/1.6)%3===i; text(word,w/2+Math.sin(time*1.8-i)*8,h/2+(i-1)*s*.94,s*(.94+.06*t),accent?C.coral:C.ivory,.78+.22*t)});
+ }else if(mode===1){
+  const radius=Math.min(w*.35,h*.39);ctx.lineWidth=1.3;
+  for(let i=0;i<48;i++){ctx.save();ctx.translate(w/2,h/2);ctx.rotate(i*Math.PI/48+time*.15);ctx.strokeStyle=i%4===0?C.ivory:C.coral;ctx.globalAlpha=.62;ctx.beginPath();ctx.ellipse(0,0,radius,radius*(.18+.12*Math.sin(time*.85+i*.19)),0,0,Math.PI*2);ctx.stroke();ctx.restore()}
+ }else{
+  const gap=Math.max(18,Math.min(40,w/35)),r2=Math.pow(Math.min(w,h)*.44,2);
+  for(let gx=gap/2;gx<w;gx+=gap){for(let gy=gap/2;gy<h;gy+=gap){const dx=gx-x*w,dy=gy-y*h,a=Math.exp(-(dx*dx+dy*dy)/r2);ctx.beginPath();ctx.globalAlpha=.25+a*.75;ctx.fillStyle=a>.29?C.coral:C.ivory;ctx.arc(gx+dx*a*.22,gy+dy*a*.22,gap*(.075+.27*a),0,Math.PI*2);ctx.fill()}}
+  ctx.globalAlpha=1;text('EGO',w/2,h/2,Math.min(w*.19,h*.28,132),C.coral);
+ }
+}
+function loop(ms){if(!last)last=ms;const dt=Math.min((ms-last)/1000,.05);last=ms;if(!paused)time+=dt;const speed=paused?1:1-Math.exp(-dt*10);x+=(px-x)*speed;y+=(py-y)*speed;draw();frame=requestAnimationFrame(loop)}
+function updatePause(){pause.textContent=paused?'Reanudar':'Pausar';pause.setAttribute('aria-pressed',String(paused))}
+buttons.forEach(b=>b.addEventListener('click',()=>{mode=Number(b.dataset.mode);time=0;buttons.forEach(v=>v.setAttribute('aria-pressed',String(v===b)));description.textContent=desc[mode];draw()}));
+pause.addEventListener('click',()=>{paused=!paused;updatePause()});
+function pointer(e){const r=stage.getBoundingClientRect();px=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));py=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))}
+stage.addEventListener('pointermove',pointer);stage.addEventListener('pointerdown',pointer);
+stage.addEventListener('keydown',e=>{const delta={ArrowLeft:[-.04,0],ArrowRight:[.04,0],ArrowUp:[0,-.04],ArrowDown:[0,.04]}[e.key];if(delta){e.preventDefault();px=Math.max(0,Math.min(1,px+delta[0]));py=Math.max(0,Math.min(1,py+delta[1]))}});
+new ResizeObserver(size).observe(stage);reduced.addEventListener('change',e=>{if(e.matches){paused=true;updatePause()}});
+updatePause();size();frame=requestAnimationFrame(loop);
+</script>
+</body>
+</html>
